@@ -1,0 +1,183 @@
+<!doctype html><html lang="ko" data-local="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inspection Lab · 유사 소견 탐색</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163145;background:#f2f6f7;font:14px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all}header{padding:19px 4%;background:#102e40;color:white;display:flex;justify-content:space-between;align-items:center}h1,h2,h3,p{margin:0}header small{color:#89dcd0;letter-spacing:1.6px}h1{font-size:23px}h2{font-size:17px}h3{font-size:14px}main{max-width:1460px;width:92%;margin:18px auto}button,input,select,a{border:1px solid #cad9dd;background:white;color:inherit;font:inherit;cursor:pointer;padding:8px 12px;border-radius:7px}input{cursor:text;min-width:180px;flex:1}button:hover,a:hover{border-color:#07776f}a{text-decoration:none;color:#0a5a60}section,aside{border-radius:12px;background:white;border:1px solid #d5e1e4;padding:18px}.tools,.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.line{justify-content:space-between}.major,button.on{background:#096c68;color:white;border-color:#096c68;font-weight:bold}.tools{margin:10px 0}small,.muted{color:#526c7e;font-size:12px}#hint{color:#065f5d;font-weight:bold}#chips button{font-size:12px;padding:5px 9px;background:#f1f7f6}#chips{gap:5px}.grid{display:grid;grid-template-columns:1.28fr 1fr;gap:14px;align-items:start;margin-top:14px}.label{color:#0b6b6c;font-weight:bold}.row{display:block;text-align:left;width:100%;padding:12px;border:0;border-bottom:1px solid #e4ebee;border-radius:0}.row.selected{background:#ecf6f6;box-shadow:inset 3px 0 #0b7979}.row:hover{background:#f4f7fb}.row p{margin:5px 0}.badge{padding:2px 6px;border-radius:4px;font-size:12px;background:#e9eff4;color:#375570}.hot{color:#a43720;background:#ffede7}#list{max-height:680px;overflow:auto}#list>p{padding:24px 10px}.note{margin:10px 0;padding:10px 14px;background:#e9f3f5;font-size:13px;border-radius:7px}#panel h3{margin:15px 0 5px;color:#096c68}#panel p{margin-bottom:7px}.card{padding:10px 12px;border-left:3px solid #8ba7b6;background:#f6f8f9;margin:8px 0}.card strong{font-size:12px;color:#416374}#panel .tools button{font-size:13px}#modes button{font-size:13px;padding:6px 11px}#examples{max-width:100%}#steps{border-top:1px solid #dce7e9;padding-top:8px}summary{cursor:pointer}footer{margin:14px 0}.red{color:#9b3f2e}
+@media(max-width:850px){.grid{grid-template-columns:1fr}#list{max-height:380px}main{width:96%}section,aside{padding:12px}header{padding:12px}h1{font-size:18px}header a{font-size:12px}.row{padding:10px 6px}input{flex-basis:100%}select{max-width:100%}}
+</style>
+<header><div><small>INSPECTION LAB　 /　가상 자료</small><h1>검사 이력과 유사 소견 탐색</h1></div><a id="back" href="대시보드.html">대시보드</a></header>
+<main>
+<section><div class="line"><h2>어떤 문제를 찾고 있나요?</h2><span class="muted" id="count"></span></div>
+<form id="form" class="tools"><input id="q" aria-label="검색할 소견" autocomplete="off" maxlength="300" placeholder="TAG 또는 소견을 입력하세요" required>
+<select id="when" aria-label="시점"><option>금회</option><option>전회</option><option>전체 이력</option></select><select id="plant" aria-label="공장"><option value="">공장 전체</option></select><button class="major">찾기</button></form>
+<div class="tools" id="chips"></div>
+<div class="line"><div class="tools" id="modes"><button data-mode="mix">혼합 검색</button><button data-mode="lex">키워드</button><button data-mode="vec">임베딩</button></div><select id="examples" aria-label="예시 질문"><option value="">임베딩 예시 질문 전체</option></select></div>
+<div id="steps"><span id="hint" role="status"></span><p class="muted" id="explain"></p></div>
+</section>
+<div class="grid"><section><div class="line"><h2 id="listTitle">관련 기록</h2><small>순위는 유사도 기준 · 검토 점수와 무관</small></div>
+<div class="note" id="signals"></div><div id="list"></div></section>
+<aside id="panel"></aside></div>
+<footer><small>유사 사례는 비교용입니다. 동일 손상, 재발, 손상 원인 또는 조치 완료를 확정하지 않습니다. 긴급 소견은 기존 현장 절차가 우선입니다.</small></footer></main>
+<script>
+const idx=/*INDEX*/;
+const local=document.documentElement.dataset.local==='yes',docs=idx.rows,$=x=>document.getElementById(x);
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const clean=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+const concepts=[
+['감육',/감육|두께.{0,6}(감소|얇|줄)|얇아|thinning/],
+['피팅',/피팅|공식 손상|파인|pitting|핏팅/],
+['도막 박리',/도막 박리|도장.{0,8}(벗|들뜨)|페인트/],
+['진동',/진동|떨리|떨림|흔들|vibrat/],
+['침전물',/퇴적|침전|찌꺼기|슬러지/],
+['수분 노출',/젖|습윤|수분 유입|빗물|물기|스며|침수|cui/],
+['균열',/균열|크랙|크렉|crack/],
+['누설',/누설|누출|새는|샌다|leak/],
+['부식',/부식|녹슬|corrosion/],
+['침식',/침식|마모|erosion/],
+['가림',/접근 불가|가림|내부 미확인|미검사/],
+['보온',/보온|단열|외장재|cui/],
+['엘보',/엘보|꺾|곡관|elbow/],
+['노즐',/노즐|nozzle/],['플랜지',/플랜지|flange/],['용접',/용접|weld/],
+['주입',/주입|injection/],['분기',/분기|branch/],['바닥',/바닥|bottom/],
+['내측',/내면|안쪽|내측/],['외측',/외면|외측|바깥/],
+['확대',/범위 확대|진동 증가|넓어짐|악화/]
+];
+function profile(text){
+ const s=clean(text),neg=/누설(?: 흔적)? 없음|누출 없음|균열 없음|이상 없음|해당 현상 없음|특이사항 없음|누설되지 않/.test(s);
+ const positive=s.replace(/(?:누설|누출|균열)(?: 흔적)? 없음|누설되지 않/g,'');
+ const keys=concepts.filter(([k,reg])=>reg.test(positive)).map(x=>x[0]);
+ if(neg&&!keys.some(k=>concepts.slice(0,10).some(c=>c[0]===k)))keys.push('부정');
+ return keys
+}
+function terms(text){
+ const words=clean(text).match(/[a-z0-9]+(?:-[a-z0-9]+)*|[가-힣]+/g)||[],terms=[];
+ for(const word of words){if(/^(확인|전회|금회|기록|약)$/.test(word))continue;terms.push(word);
+ if(/[가-힣]/.test(word)&&word.length>2)for(let i=0;i<word.length-1;i++)terms.push(word.slice(i,i+2))}
+ return terms
+}
+const df=new Map(),avg=docs.reduce((n,r)=>{
+ r.text=[r.tag,r.kind,r.loc,r.body].join(' ');r.facets=profile(r.text);
+ const tokens=terms(r.text);r.freq=new Map();r.len=tokens.length;
+ for(const term of tokens)r.freq.set(term,(r.freq.get(term)||0)+1);
+ for(const term of r.freq.keys())df.set(term,(df.get(term)||0)+1);
+ return n+tokens.length
+},0)/docs.length;
+function bm(r,words){let s=0;for(const w of new Set(words)){
+ const f=r.freq.get(w)||0;if(!f)continue;
+ const count=df.get(w);s+=Math.log(1+(docs.length-count+.5)/(count+.5))*f*2.2/(f+1.2*(.25+.75*r.len/avg))
+}return s}
+function cosine(a,b){let dot=0,x=0,y=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return dot/Math.sqrt(x*y)}
+function rank(text,vec,mode,period,plant,source){
+ const tag=text.toUpperCase().match(/\b[A-Z]{1,2}-\d{3}\b/)?.[0],pureTag=tag&&text.toUpperCase()===tag;
+ const termsQ=terms(text.replace(/\b[a-z]{1,2}-\d{3}\b/i,'')),keys=profile(text);
+ let set=docs.filter(r=>(period==='전체 이력'||period===r.period)&&(!plant||plant===r.plant)&&(!tag||r.tag===tag)&&(!source||r.tag!==source.tag));
+ if(pureTag)return set.sort((a,b)=>b.day.localeCompare(a.day)).map(r=>({r,hit:[],direct:true}));
+ const neg=keys.includes('부정');
+ const main=keys.filter(k=>concepts.slice(0,11).some(c=>c[0]===k)||k==='부정');
+ const place=keys.filter(k=>!main.includes(k)&&k!=='확대');
+ set=set.filter(r=>{
+ if(!neg&&keys.includes('누설')&&!r.facets.includes('누설'))return false;
+ if(!neg&&keys.includes('균열')&&!r.facets.includes('균열'))return false;
+ if(neg&&!r.facets.includes('부정'))return false;
+ if(neg&&/균열/.test(text)&&!/균열 없음/.test(r.body))return false;
+ if(neg&&/누설|누출/.test(text)&&!/누설(?: 흔적)? 없음|누출 없음/.test(r.body))return false;
+ if(!neg&&keys.some(x=>concepts.slice(0,10).some(c=>c[0]===x))&&/^(?:금회 )?접근 불가|접근 불가|해당 현상 없음|특이사항 없음|가림 구간 평가 보류|가시 범위에서 (?:이상|누설 흔적) 없음/.test(r.body))return false;
+ return true});
+ const candidates=set.map(r=>{
+ const hit=keys.filter(k=>r.facets.includes(k));
+ const problem=hit.reduce((s,k)=>s+(concepts.slice(0,11).some(x=>x[0]===k)?3:1),0);
+ const primary=main.some(k=>hit.includes(k)),position=place.some(k=>hit.includes(k));
+ const tier=main.length?(primary?(position?3:2):0):(position?1:0);
+ return {r,hit,tier,lex:bm(r,termsQ),vec:vec?cosine(vec,idx.docs[r.id]):0,problem}
+ });
+ for(const name of ['lex','vec','problem']){
+  let last,rank;
+  candidates.filter(o=>o[name]>0).sort((a,b)=>b[name]-a[name]).forEach((o,i)=>{
+   if(o[name]!==last)rank=i+1;last=o[name];if(rank<=30)o[name+'Rank']=rank
+  })
+ }
+ for(const o of candidates){
+  o.mix=['lex','vec','problem'].reduce((n,x)=>n+(o[x+'Rank']?1/(20+o[x+'Rank']):0),0)
+ }
+ return candidates.filter(o=>o[mode]>0).sort((a,b)=>(mode==='mix'?b.tier-a.tier:0)||b[mode]-a[mode]||a.r.id.localeCompare(b.r.id))
+}
+
+let method='mix',source=null,lastRequest=0,selected=[],activeIndex=0;
+const questions=Object.keys(idx.questions);
+if(local)$('back').hidden=true;
+$('count').textContent='금회 100건 · 전회 90건 · E5 384차원';
+for(const p of new Set(docs.map(r=>r.plant)))$('plant').add(new Option(p,p));
+for(const q of questions)$('examples').add(new Option(q,q));
+function example(q){source=null;$('q').value=q;$('when').selectedIndex=0;$('plant').selectedIndex=0;method='mix';search()}
+for(const [label,j] of [['곡관 두께 감소',0],['단열재 빗물 유입',1],['파인 자국',2],['계기 분기 떨림',4],['누설 의심',8],['IP-101 이력',-1]]){
+ const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{example(questions[j]||'IP-101');if(j===-1){$('when').value='전체 이력';search()}};$('chips').append(btn)
+}
+function state(r){
+ if(r.body!==r.raw)return '전회 인용 분리';
+ if(r.period==='전회')return '과거 기록';
+ return r.state==='현장 확인'?'현장 확인':r.state==='부정 소견'?'부정 소견':r.state==='승인 대기'?'승인 대기':r.state==='자료 보완'?'자료 보완':'금회 관찰'
+}
+function info(o){
+ if(o.direct)return 'TAG 정확 일치';
+ const order=['lex','vec','problem'],names=['키워드','의미','문제 단서'];
+ const group=method==='mix'?['근접 후보','부위 일치','현상 일치','현상·부위 일치'][o.tier]+'　':'';
+ return group+order.map((k,i)=>o[k+'Rank']?names[i]+' '+o[k+'Rank']+'위':'').filter(Boolean).join('　')+(o.vec?'　코사인 '+o.vec.toFixed(3):'')
+}
+function renderList(){
+ $('list').replaceChildren();
+ $('listTitle').textContent='검색 결과　'+selected.length+'건 표시';
+ for(const [i,o] of selected.entries()){
+ const r=o.r,b=document.createElement('button');b.className='row';
+ b.innerHTML='<div class="line"><b>'+(i+1)+'　'+esc(r.tag)+'　'+esc(r.loc)+'</b><span class="badge '+(r.state==='현장 확인'?'hot':'')+'">'+state(r)+'</span></div><small>'+esc(r.kind+' · '+r.period+' '+r.day)+'</small><p>'+esc(r.body)+'</p><small>'+info(o)+'</small>';
+ b.onclick=()=>{detail(i);if(innerWidth<850)$('panel').scrollIntoView({block:'start'})};$('list').append(b)
+ }
+ if(selected.length)detail(0);else{$('list').innerHTML='<p>조건에 맞는 기록이 없습니다. 시점이나 검색어를 확인하세요.</p>';$('panel').innerHTML='검토할 원문이 없습니다.'}
+ $('list').scrollTop=0
+}
+function detail(i){
+ activeIndex=i;const o=selected[i],r=o.r;
+ [...$('list').children].forEach((n,j)=>n.classList.toggle('selected',i===j));
+ const records=docs.filter(d=>d.tag===r.tag&&d.plant===r.plant);
+ const limits=[
+   r.body!==r.raw?'인용 문구는 현재 근거에서 제외':'' ,
+   /내부 미확인|접근 불가/.test(r.body)?'미확인 구간의 상태는 판단 보류':'',
+   /누설 흔적 없음/.test(r.body)?'누설 흔적 부정은 관찰 범위에 한정':'',
+   /미첨부/.test(r.body)?'요구두께 자료가 없어 적합성 미판정':'',
+   r.same==='위치 불일치'?'독립된 위치로 분리':'',
+   /판단 불가/.test(r.body)?'비교 범위가 달라 악화 여부 미상':'',
+   r.state==='현장 확인'?'채점 전 현장 보고 절차 우선':'',
+   r.state==='승인 대기'?'미승인 기록으로 분리':''
+ ].filter(Boolean);
+
+ $('panel').innerHTML='<div class="line"><h2>'+esc(r.tag)+'　근거 대조</h2><span class="label">'+esc(r.plant)+'</span></div><p class="muted">'+esc(r.kind+' / '+r.loc)+'</p>'+
+ '<h3>01　검색에 반영된 단서</h3><p>'+esc(o.direct?'TAG로 직접 조회':o.hit.join(' · ')||'표준 단서 일치 없음. 의미나 단어가 가까운 후보입니다.')+'</p><small>'+info(o)+'</small>'+
+ '<h3>02　동일 설비 원문</h3>'+records.map(d=>'<div class="card"><strong>'+esc(d.id+'　'+d.day)+' '+(d.id===r.id?'선택':'')+'</strong><p>'+esc(d.raw)+'</p><small>'+esc(d.review+'　'+d.photo)+'</small></div>').join('')+
+ '<p class="muted">위치 대조　'+esc(r.same)+'　/　'+(records.length===1?'비교 이력 없음':'같은 부위와 현상인지 독립 확인 필요')+'</p>'+
+ (records.some(d=>d.body!==d.raw)?'<p class="red">전회 인용 문구를 금회 관찰 색인에서 제외했습니다.</p>':'')+
+ '<h3>03　원인 후보와 확인 한계</h3><p>'+esc(r.idea||'과거 기록의 원인 판정은 보류합니다.')+'</p><p class="red">'+esc(limits.join(' · ')||'유사한 문장만으로 손상 원인을 판정할 수 없습니다.')+'</p>'+
+ '<h3>04　엔지니어링 검토 질문</h3><p>'+esc(r.check)+'</p><p class="muted">'+esc(r.code+' / '+r.need)+'</p><div class="tools"><button class="major" id="near">다른 설비의 유사 사례</button><button id="history">이 TAG 이력</button></div>';
+ $('near').onclick=()=>{source=r;$('q').value=r.body;method='mix';$('when').value='금회';search();window.scrollTo(0,0)};
+ $('history').onclick=()=>{source=null;$('q').value=r.tag;$('when').value='전체 이력';method='mix';search();window.scrollTo(0,0)}
+}
+async function search(){
+ const seq=++lastRequest,q=$('q').value.trim();if(!q)return;
+ const tagOnly=/^[A-Z]{1,2}-\d{3}$/i.test(q);
+ let v=source?idx.docs[source.id]:Object.hasOwn(idx.questions,q)?idx.questions[q]:null;
+ $('examples').value=questions.includes(q)?q:'';
+ if(!v&&local&&!tagOnly&&method!=='lex'){
+  $('hint').textContent='로컬 CPU에서 질의 임베딩 중';
+  try{const res=await fetch('/embed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});if(res.ok)v=await res.json()}catch(e){}
+  if(seq!==lastRequest)return
+ }
+ if(!v&&method==='vec')method='mix';
+ for(const b of $('modes').children){b.classList.toggle('on',method===b.dataset.mode);b.disabled=tagOnly||(!v&&!local&&b.dataset.mode==='vec')}
+ $('hint').textContent=tagOnly?'설비 번호 정확 조회':(source?source.tag+'의 '+source.period+' 기록과 비교 · 같은 TAG 제외　':'')+(method==='lex'?'키워드 BM25':method==='vec'?'E5 의미 검색':v?'BM25 + E5 임베딩 + 문제 단서':'BM25 + 문제 단서 · 자유 문장 임베딩 꺼짐');
+ $('explain').textContent=local?'로컬 E5 서버 · 자유 문장도 이 PC에서 벡터화합니다.':'파일 모드 · 예시 질문과 ‘다른 설비의 유사 사례’에는 저장한 E5 벡터를 사용합니다. 새 문장은 키워드와 문제 단서로 검색합니다.';
+ $('signals').textContent='검색 단서　'+(profile(q).join(' · ')||'검색어 직접 대조')+'　/　상위 10건까지 표시';
+ selected=rank(q,v,method,$('when').value,$('plant').value,source).slice(0,10);renderList()
+}
+$('q').oninput=()=>{source=null;lastRequest++;$('hint').textContent='찾기를 눌러 새 조건을 적용하세요.'};
+$('form').onsubmit=e=>{e.preventDefault();search()};
+$('when').onchange=$('plant').onchange=search;
+$('examples').onchange=e=>{if(e.target.value)example(e.target.value)};
+for(const b of $('modes').children)b.onclick=()=>{method=b.dataset.mode;search()};
+example(questions[0])
+</script></body></html>

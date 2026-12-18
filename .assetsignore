@@ -1,0 +1,10 @@
+.git/
+.gitignore
+.assetsignore
+.wrangler/
+wrangler.jsonc
+src/
+publish.py
+README.md
+__pycache__/
+.gitattributes

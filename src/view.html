@@ -1,0 +1,129 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>검사팀 | 설비별 검토 현황</title><style>/*STYLE*/</style></head>
+<body><header><div><small>INSPECTION LAB　 /　시뮬레이션　 AS_OF</small><h1>장치·배관 검사 우선순위</h1></div><div class="tools"><button id="retrieval">유사 소견 검색 ↗</button><button id="help">기준안 배점표 ↗</button></div></header>
+<main>
+<div id="alert"><b id="warn"></b>긴급 의심 문구는 현장 보고 절차를 먼저 확인합니다. 자동 신고 기능은 없습니다.<button id="urgent">현장 확인 목록 →</button></div>
+<!--SIM-->
+<div class="cards" id="cards"></div>
+<small>상단은 현재안 전체 가상 자료 기준　/　항목 중복 포함　/　점수는 기술 검토 순서를 정하는 시범 지표입니다.</small>
+<div class="toolbar">
+<select id="plant" aria-label="공장"><option value="">공장 전체</option></select>
+<select id="kind" aria-label="설비 유형"><option value="">설비 유형 전체</option></select>
+<select id="state" aria-label="상태"><option value="">상태 전체</option></select>
+<input type="search" placeholder="TAG, 부위, 검사 소견 검색" id="search" aria-label="검색">
+<select id="order" aria-label="정렬"><option>검토 순서</option><option>기한순</option><option>TAG순</option></select>
+<button id="reset">조회 초기화</button><button id="download">조회 결과 CSV ↓</button></div>
+<div id="focus"></div>
+<div class="charts">
+<section class="panel"><h2>점수 분포</h2><small id="cover"></small><div id="bars"></div><div id="other"></div></section>
+<section class="panel"><h2>확정 점수 상위 5건</h2><small id="legend"></small><div id="top"></div><div id="scaleAxis"></div></section>
+<section class="panel"><h2>관찰 유형별 등급</h2><small>건수 기준　/　? 는 점수 범위만 산출</small><div id="matrix"></div></section>
+</div>
+<div class="compare" id="comp"></div>
+<section class="panel"><div class="line"><h2 id="count"></h2><small>행을 선택하면 원문과 기술 검토서가 열립니다.　? 미상　/　— 미채점</small></div>
+<div class="scroll"><table><thead><tr><th>상태</th><th>설비 / 공장</th><th>확인 부위</th><th>관찰 분류</th><th>기준안</th><th>현재안</th><th>우선 변동</th><th>S + P + L + R</th><th>보완</th><th>검토기한</th><th>보고서</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<details><summary>설비 유형별 검토 분포　/　현재 조회 기준</summary><div class="scroll"><table><thead><tr><th>유형</th><th>전체</th><th>현장 확인</th><th>우선 검토</th><th>보완 필요</th><th>승인 대기</th><th>기한 초과</th></tr></thead><tbody id="groups"></tbody></table></div></details>
+<footer>v0.4　/　설비당 한 부위의 모의 검토 자료입니다. 검토 점수는 RBI 위험등급, 합격 판정, 검사 주기와 무관합니다. 실측값 연동은 포함하지 않습니다.</footer></main>
+<dialog id="detail"><nav><b id="title"></b><div><button id="print">인쇄 / PDF 저장</button> <button id="close">닫기 ×</button></div></nav><div id="content"></div></dialog>
+<template id="guide"><section id="scale">
+<h2>검토 순서 산정　/　S + P + L + R</h2>
+<p>현장 확인이 필요한 문구는 채점보다 먼저 표시합니다. 점수는 가상의 검토자가 확인한 문구에 적용한 자체 배점입니다. API·ASME 합격 기준, 고장 확률 또는 운전 가능 판정에 쓸 수 없습니다.</p>
+<div class="scalegrid"><div><strong>S　현재 소견　40점</strong>관찰된 상태에 가장 큰 비중을 둡니다. 단순 징후 5~20, 확인된 부식·감육·피팅 25~35, 피트 군집이나 복수 감육부 연결이 명시된 경우 40점입니다.</div>
+<div><strong>P　진행　30점</strong>두 시점의 독립 기록을 대조합니다. 변화 없음 또는 명시적 최초는 0, 범위 확대 10~20, 동일 조건 진동 증가 20, 비교 승인된 동일점 잔존두께 감소 또는 피트 깊이 증가 30점입니다. 중복 시 가장 높은 한 항목만 반영합니다.</div>
+<div><strong>L　위치　15점</strong>설비 위치별로 검토할 상세가 달라 5·10·15점으로 차등합니다. 원인과 실제 손상의 정도는 현상명이나 위치만으로 확정하지 않습니다.</div>
+<div><strong>R　반복　15점</strong>24개월 안의 동일 위치·동일 현상 반복은 15, 명시적 최초 관찰은 0입니다. 진행과 중복되는 영향을 줄이기 위해 진행의 절반만 배정합니다.</div></div>
+<h3>등급과 처리 원칙</h3><p>A 80~100 최우선　/　B 60~79 우선　/　C 40~59 집중　/　D 20~39 일반　/　E 0~19 기록</p>
+<p>위치가 같은 반복 국부 감육을 예로 들면 35 + 0 + 10 + 15 = 60점입니다. 범위 확대가 추가로 확인되면 20점을 더해 80점입니다. C~E는 검토 목록을 나누는 보조 구간입니다. 이 경계는 실제 데이터로 검증하기 전의 시범값입니다.</p>
+<p>미상 항목은 0으로 확정하지 않습니다. 알려진 점수 합계와 미상 항목별 가능한 최대 가점을 더한 값을 함께 표시합니다. 상한은 해당 관찰 분류 내 가정이며 실제 손상의 한계가 아닙니다. 하한이 60점 이상이면 우선 검토, 경계에 걸치면 자료 보완에 표시합니다.</p>
+<h3>우선 검토 경계 민감도　/　전체 가상 자료</h3><p>원래 기준안의 설정은 60점입니다. 아래 표는 기준을 바꿨을 때 검토량이 얼마나 달라지는지 보여 줍니다. 범위만 산출된 건은 하한이 기준 이상인 경우만 우선 건수에 포함합니다.</p><table><thead><tr><th>가정 경계</th><th>우선 검토</th><th>경계에 걸친 건</th></tr></thead><tbody id="sensitivity"></tbody></table><h3>관찰군별 점수 사전</h3><p>관찰군은 손상 메커니즘을 검토하기 위한 분류입니다. 수분 유입은 CUI의 확인 근거로 단독 사용하지 않습니다. 긴급 의심, 승인 대기, 미확인만 있는 소견, 부정만 있는 소견은 비채점입니다.</p>
+<!--RULES-->
+<p>기술 검토 경로는 설비별 보고서에 표시합니다. API RP 571은 손상 원인 후보, API 579-1 / ASME FFS-1은 사용적합성 검토 경로의 참고 자료입니다. 실제 설비의 적용판과 절차를 확인해야 합니다.</p>
+</section></template>
+<script>
+const baseline=/*DATA*/,caps=/*CAPS*/,dataset=/*ID*/;
+let data=baseline;
+const $=id=>document.getElementById(id),txt=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const order=['현장 확인','우선 검토','자료 보완','승인 대기','일반 검토','부정 소견'];
+const exact=r=>r.확정점수!=='',ranged=r=>!exact(r)&&r.하한!=='',unrated=r=>r.하한==='';
+const buckets={'전체':r=>true,'현장 확인':r=>r.상태==='현장 확인','우선 검토':r=>r.상태==='우선 검토','자료 보완':r=>r.자료보완==='예','승인 대기':r=>r.상태==='승인 대기','기한 초과':r=>r.기한초과==='예'};
+const levels=['A','B','C','D','E'],bounds=['80–100','60–79','40–59','20–39','0–19'],basis=['S','P','L','R'],names=['현재','진행','위치','반복'];
+const score=r=>r.하한||0,due=(a,b)=>(a.검토기한||'9999').localeCompare(b.검토기한||'9999'),byScore=(a,b)=>score(b)-score(a)||due(a,b)||a.TAG.localeCompare(b.TAG);
+let active='전체',shown=[],extra=null,caption='';
+for(const [id,values] of [['plant',data.map(r=>r.공장)],['kind',data.map(r=>r.유형)],['state',order]])for(const v of new Set(values))$(id).add(new Option(v,v));
+$('warn').textContent='전체 현장 확인 '+data.filter(buckets['현장 확인']).length+'건';
+function show(html,title){
+ $('print').hidden=title==='가중치';
+ $('content').innerHTML=html;$('title').textContent=title;$('detail').showModal();$('detail').scrollTop=0;$('close').focus()
+}
+const openReport=r=>currentReport(r);
+function drill(label,fn){caption=label;extra=fn;render()}
+function btn(parent,html,cls,callback,title){
+ const b=document.createElement('button');b.className=cls;b.innerHTML=html;b.onclick=callback;if(title)b.title=title;
+ $(parent).append(b);return b
+}
+function graphs(items){
+ const fixed=items.filter(exact),partial=items.filter(ranged),none=items.filter(unrated);
+ for(let id of ['bars','other','matrix','top','comp','focus'])$(id).replaceChildren();
+ if(extra)btn('focus',txt(caption)+'　×　선택 해제','clear',()=>drill('',null))
+ $('cover').textContent='조회 '+items.length+'건 중 확정 '+fixed.length+'건 · 막대 선택 시 필터';
+ const nums=levels.map(g=>fixed.filter(r=>r.등급===g).length),max=Math.max(1,...nums);
+ levels.forEach((g,i)=>{
+ const count=nums[i];
+ btn('bars','<b>'+g+'</b><span>'+bounds[i]+'</span><i><u class="g'+g+'" style="width:'+count*100/max+'%"></u></i><b>'+count+'</b>','bar',()=>drill(g+'등급',r=>r.등급===g),'확정 '+g+'등급 '+count+'건').disabled=!count
+ });
+ btn('other','범위만 <b>'+partial.length+'</b>','',()=>drill('범위 산출',ranged)).disabled=!partial.length;
+ btn('other','비채점 <b>'+none.length+'</b>','',()=>drill('비채점',unrated)).disabled=!none.length;
+ $('legend').innerHTML=basis.map((k,i)=>'<span><i class="z'+k+'"></i>'+names[i]+' '+weights[i]+'</span>').join('');
+ for(const r of fixed.slice().sort(byScore).slice(0,5)){
+ const values=basis.map(k=>r[k]);
+ btn('top','<strong>'+txt(r.TAG)+'<em>'+txt(r.현상)+'</em></strong><i>'+basis.map(k=>'<u class="z'+k+'" style="width:'+r[k]+'%">'+(r[k]>=10?r[k]:'')+'</u>').join('')+'</i><b>'+r.확정점수+'</b>','stack',()=>openReport(r),r.현상+' / '+values.join(' + ')+' / 보고서 열기')
+ }
+ $('scaleAxis').innerHTML=fixed.length?'<span>0</span><span>50</span><span>100점</span>':'';
+ if(!fixed.length)$('top').textContent='이 조건에는 확정 점수가 없습니다.';
+ $('matrix').innerHTML='<div class="mrow mhead"><span>관찰군</span><b>A</b><b>B</b><b>C</b><b>D</b><b>E</b><b>?</b></div>';
+ const rows=[...new Set(items.filter(r=>!unrated(r)).map(r=>r.관찰군))].map(label=>[label,items.filter(r=>r.관찰군===label&&!unrated(r))]).sort((a,b)=>b[1].filter(r=>score(r)>=cuts[1]).length-a[1].filter(r=>score(r)>=cuts[1]).length||b[1].length-a[1].length);
+ for(const [label,rr] of rows){
+ const row=document.createElement('div');row.className='mrow';
+ const group=document.createElement('button');group.textContent=label;group.onclick=()=>drill(label,r=>!unrated(r)&&r.관찰군===label);row.append(group);
+ for(const g of [...levels,'?']){
+ const fn=r=>r.관찰군===label&&(g==='?'?ranged(r):r.등급===g),n=rr.filter(fn).length;
+ const b=document.createElement('button');b.textContent=n||'·';b.disabled=!n;b.title=label+' / '+g+' '+n+'건';b.setAttribute('aria-label',b.title);
+ b.style.background=n?'rgba(0,109,115,'+Math.min(.9,.09+n*.13)+')':'#f5f7f9';if(n>=4)b.style.color='white';b.onclick=()=>drill(label+' '+g,fn);row.append(b)
+ }
+ $('matrix').append(row)
+ }
+ if(!rows.length)$('matrix').append('점수 또는 범위가 산출된 건이 없습니다.');
+ for(const [label,fn] of [[cuts[1]+'점 경계 미확정',r=>r.잠재우선==='예'],['종전 4점 모델 우선 중 현재 하한 '+cuts[1]+'점 미만',r=>r.등급변경==='기존 우선 재검토']]){
+ const n=items.filter(fn).length;btn('comp',label+' <b>'+n+'건</b>　↗','',()=>drill(label,fn)).disabled=!n}
+ $('comp').insertAdjacentHTML('beforeend','<small>조회 조건 기준 · 두 목록은 중복될 수 있습니다.</small>')
+}
+function render(){
+ compareAll();
+ $('cards').replaceChildren();
+ for(const [key,test] of Object.entries(buckets)){
+ const b=btn('cards',key+'<b>'+data.filter(test).length+'</b>','',()=>reset(key));b.setAttribute('aria-pressed',active===key)}
+ const q=$('search').value.trim().toLowerCase();
+ shown=data.filter(r=>buckets[active](r)&&(!extra||extra(r))&&['plant','kind','state'].every((id,i)=>!$(id).value||$(id).value===r[['공장','유형','상태'][i]])&&[r.TAG,r.부위,r.현상,r.관찰군,r.금회소견,r.전회소견].join(' ').toLowerCase().includes(q));
+ shown.sort((a,b)=>$('order').selectedIndex===1?due(a,b):$('order').selectedIndex===2?a.TAG.localeCompare(b.TAG):order.indexOf(a.상태)-order.indexOf(b.상태)||byScore(a,b));
+ graphs(shown);
+ $('count').textContent=active+' · '+shown.length+'건';
+ $('rows').replaceChildren();
+ for(const r of shown){
+ const tr=document.createElement('tr');tr.tabIndex=0;let color=['urgent','high','gap','gap','normal',''][order.indexOf(r.상태)];
+ const val=exact(r)?r.등급+'　'+r.확정점수:unrated(r)?'—':r.하한+'~'+r.상한;
+ tr.innerHTML='<td><span class="pill '+color+'">'+txt(r.상태)+'</span></td><td class="tag">'+txt(r.TAG)+'<em>'+txt(r.공장+' / '+r.유형)+'</em></td><td>'+txt(r.부위)+'</td><td>'+txt(r.상태==='현장 확인'?r.현재근거:r.현상==='미분류'?'접근·근거 확인':r.현상)+'</td><td>'+r.기준점수+'</td><td><b>'+val+'</b></td><td>'+(r.우선변동==='유지'?'—':'<span class="pill high">'+r.우선변동+'</span>')+'</td><td>'+(!unrated(r)?basis.map(k=>r[k]).join(' + '):'—')+'</td><td>'+(r.자료보완==='예'?'필요':'—')+'</td><td class="'+(r.기한초과==='예'?'late':'')+'">'+txt(r.검토기한||'—')+' '+(r.기한초과==='예'?'초과':'')+'<em>'+txt(r.담당)+'</em></td><td class="tag">열기 ↗</td>';
+ tr.onclick=()=>openReport(r);tr.onkeydown=e=>{if(e.key==='Enter')tr.click()};$('rows').append(tr)}
+ if(!shown.length)$('rows').innerHTML='<tr><td colspan="11">조건에 맞는 항목이 없습니다. 필터를 초기화해 보세요.</td></tr>';
+ document.querySelector('.scroll').scrollTop=0;
+ $('groups').innerHTML=[...new Set(shown.map(r=>r.유형))].map(k=>'<tr><td>'+txt(k)+'</td>'+Object.values(buckets).map(f=>'<td>'+shown.filter(r=>r.유형===k&&f(r)).length+'</td>').join('')+'</tr>').join('');
+}
+function reset(x){for(const id of ['kind','plant','state','order'])$(id).selectedIndex=0;$('search').value='';active=x;drill('',null)}
+$('urgent').onclick=()=>reset('현장 확인');$('reset').onclick=()=>reset('전체');
+for(const id of ['plant','kind','state','search','order'])$(id).oninput=render;
+$('close').onclick=()=>$('detail').close();$('print').onclick=()=>print();$('help').onclick=()=>{show($('guide').innerHTML,'기준안 전용  /  v0.3');$('sensitivity').innerHTML=[55,60,65].map(v=>'<tr><td>'+v+'점</td><td>'+baseline.filter(r=>score(r)>=v).length+'건</td><td>'+baseline.filter(r=>ranged(r)&&score(r)<v&&r.상한>=v).length+'건</td></tr>').join('')};
+
+/*SIM*/
+$('download').onclick=()=>csvDownload(shown,'검사_시뮬레이션.csv');
+$('retrieval').onclick=()=>window.open('유사사례.html','_blank','noopener');
+sync();render();
+if(location.hash==='#review1'||location.hash==='#review2')startReview(location.hash==='#review1'?0:1);
+</script></body></html>

@@ -1,0 +1,24 @@
+<section class="panel sim">
+<div class="line simhead"><div><h2>검토 기준 시뮬레이션 <span id="mode">기준안</span></h2><small>전체 100건에 즉시 적용 · 원본 및 정식 기준은 그대로 유지됩니다.</small></div>
+<div class="tools"><button id="preset">진행 강조 예시</button><button id="defaults">기준안 복원</button><button id="saveCfg">설정 저장</button><button id="loadCfg">불러오기</button><input type="file" hidden accept=".json" id="cfgFile"><button class="major" id="judge">검사자 독립 판정 ↗</button></div></div>
+<div class="simgrid">
+<div><div class="subhead"><h3>항목별 가중치</h3><small id="sum"></small></div><div id="weights"></div>
+<small>슬라이더를 움직이면 나머지를 비례 조정합니다. <button id="manual" class="link">4개 직접 입력</button></small></div>
+<div><div class="subhead"><h3>등급별 시작 점수</h3><small>우선 검토는 B 이상</small></div><div id="cuts"></div><small id="cutDescription"></small></div>
+<div><div class="subhead"><h3>기준안과 비교</h3><small>전체 기준 · 건</small></div><div id="deltas"></div><small>회색 기준안 · 청록 현재안　/　막대 선택 시 조회</small></div>
+</div>
+<div id="outcomes"></div>
+<details id="performance"><summary>검사자 판정과 비교　<span id="nRef"></span></summary>
+<div class="line"><small>두 검사자가 같은 판정을 내리면 일치값을 사용합니다. 불일치는 합의 화면에서 결정하세요.</small><button id="adjudicate">불일치 확인 및 합의 ↗</button></div>
+<div id="metrics"></div><div id="errors"></div>
+<p><small>우선 검토와 현장 확인을 선별 양성으로 묶습니다. 합의가 일반인 경우만 음성입니다. κ는 우연 일치를 보정한 두 판정의 일치도입니다. 보류·미합의는 성능 계산에서 제외하며, 채점 불가로 놓친 양성도 누락에 포함합니다. 현장 확인 누락은 별도로 집계합니다. 분모가 없으면 —로 표시합니다.</small></p>
+</details><p id="message" role="status"></p></section>
+<dialog id="review">
+<nav><b id="reviewTitle"></b><button id="leave">닫기 ×</button></nav>
+<section class="reviewbody">
+<div class="tools"><select id="who" aria-label="판정자"><option value="0">검사자 1</option><option value="1">검사자 2</option><option value="2">합의 판정</option></select>
+<button id="storeMarks">판정 저장</button><button id="readMarks">판정 파일 불러오기</button><input type="file" hidden accept=".json" id="markFile"><button id="exportRef">비교표 CSV</button></div>
+<p id="markHelp"></p><div class="tools"><input type="search" placeholder="TAG 또는 부위 검색" aria-label="판정 검색" id="reviewSearch"><select id="reviewFilter" aria-label="판정 대상"><option value="all">전체</option><option value="pending">미판정</option></select><small id="progress"></small></div>
+<div id="reviewList"></div>
+<small>별도 브라우저에서 각자 판정 후 파일을 합치세요. 이 화면은 점수만 숨기며 접근 권한을 제어하지 않습니다. 창을 새로고침하면 저장하지 않은 판정은 사라집니다.</small>
+</section></dialog>

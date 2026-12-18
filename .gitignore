@@ -1,0 +1,9 @@
+.wrangler/
+__pycache__/
+*.pyc
+src/e5/
+src/reports/
+src/대시보드.html
+src/유사사례.html
+src/독립판정*.html
+src/02_평가결과.csv
